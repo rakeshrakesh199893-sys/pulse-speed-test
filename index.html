@@ -1,0 +1,124 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Pulse — Internet Speed Test</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#050a10;color:#f4faff;font:16px Arial,sans-serif;--mint:#50ffcf;--line:#23303b}button{color:inherit;font:inherit;cursor:pointer;background:none;border:0;display:inline-flex;align-items:center;justify-content:center;gap:9px}button:hover{filter:brightness(1.17);background-color:#ffffff0b}svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+header,nav,footer,.brand{display:flex;align-items:center}header,footer{justify-content:space-between;width:90%;max-width:1400px;margin:auto}header{height:84px}.brand{font-size:27px;letter-spacing:-1px;font-weight:bold;gap:9px}.brand svg{width:39px;height:39px;color:var(--mint);stroke-width:2.3}nav{gap:14px}nav button,dialog button{border:1px solid var(--line);height:41px;border-radius:24px;padding:0 17px;font-size:14px}nav button:last-child,.close{width:41px;padding:0}
+main{text-align:center;position:relative;padding:clamp(8px,3vh,45px) 0 0;isolation:isolate}h1{font-size:clamp(32px,3.4vw,56px);letter-spacing:-.05em;margin:0 0 12px;font-weight:600}#state{color:#abbac7;font-size:15px;display:flex;align-items:center;justify-content:center;gap:9px}#state:before{content:'';width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 10px #50ffcf88}
+#scene{position:relative;height:clamp(335px,48vh,540px);display:grid;place-items:center}canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+#reading{font-size:clamp(64px,10vh,114px);font-weight:500;letter-spacing:-.065em;line-height:1;font-variant-numeric:tabular-nums}#unit{margin:10px 0 0;color:#b5d4d7;letter-spacing:1px;font-size:18px}#wifi{color:var(--mint);width:31px;height:31px;margin-bottom:10px}
+#start{background:var(--mint);color:#041914;border-radius:40px;height:58px;width:212px;font-weight:600;font-size:18px;box-shadow:0 0 34px #31fabb2b;transition:.2s}#start:hover{transform:translateY(-2px)}#start svg{width:23px;height:23px}
+section{display:flex;max-width:890px;width:90%;margin:clamp(26px,5vh,62px) auto 32px;background:linear-gradient(115deg,#101a23,#0c121c);border:1px solid var(--line);padding:26px 0;border-radius:22px}article{flex:1}article+article{border-left:1px solid var(--line)}article div{display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;color:#b8c5d1;margin-bottom:11px}article svg{color:var(--c)}b{font-size:30px;font-weight:500;letter-spacing:-1px}small,footer{color:#95a6b7;font-size:14px}footer{max-width:890px;padding-bottom:25px}footer button{padding:6px 0}dialog{background:#0d1720;color:white;border:1px solid var(--line);border-radius:20px;width:min(92%,480px);padding:26px;line-height:1.55}dialog::backdrop{background:#000a;backdrop-filter:blur(6px)}h2{margin:0 0 20px}.close{float:right;font-size:24px}p,label{color:#c7d4de}label{display:block;padding:12px 0}input{accent-color:var(--mint);width:18px;height:18px;vertical-align:middle}hr{border:0;border-top:1px solid var(--line)}
+@media(max-width:620px){header{height:68px}.brand{font-size:23px}nav{gap:7px}nav button{padding:0 12px;height:37px}nav button:last-child{width:37px}#scene{height:min(95vw,43vh)}#reading{font-size:16vw}section{display:grid;grid-template-columns:1fr 1fr;row-gap:23px;padding:20px 0;margin:26px auto 16px}article:nth-child(3){border:0}article div{margin-bottom:6px}b{font-size:25px}footer{font-size:13px}#start{height:52px}}
+</style>
+<header><div class=brand><svg viewBox="0 0 32 32"><path d="M1 17h7L13 5l6 22 5-13 2 3h5"/></svg>Pulse</div><nav><button id=historyBtn><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/></svg>History</button><button id=settings aria-label=Settings><svg viewBox="0 0 24 24"><path d="M10 2h4l1 3 2 1 3-.4 2 4-2 2v2l2 2-2 4-3-.6-2 1-1 2h-4l-1-2-2-1-3 .6-2-4 2-2v-2l-2-2 2-4L7 6l2-1z"/><circle cx="12" cy="12" r="3"/></svg></button></nav></header>
+<main><h1>Internet speed test</h1><div id=state role=status>Ready to test</div>
+<div id=scene><canvas></canvas><div><svg id=wifi viewBox="0 0 24 24"><path d="M2 8q10-9 20 0M5 12q7-6.5 14 0M8.5 16q3.5-3 7 0M12 20h.01" stroke-width="2.4"/></svg><div id=reading>0.00</div><div id=unit>Mbps</div></div></div>
+<button id=start><svg viewBox="0 0 24 24"><path d="M3 19a10 10 0 1 1 18 0H3Zm9-5 5-6"/><circle cx="12" cy="14" r="1"/></svg><span>Start test</span></button>
+<section></section></main><footer><span>Browser-based test</span><button id=info>How it works <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg></button></footer>
+<dialog><button class=close aria-label=Close>×</button><div id=body></div></dialog>
+<script>
+const $=q=>document.querySelector(q), names=['Download','Upload','Ping','Jitter'],colors=['#50ffcf','#a28aff','#54c7ff','#ffb363']
+$('section').innerHTML=names.map((n,i)=>'<article style="--c:'+colors[i]+'"><div><svg viewBox="0 0 24 24"><path d="'+['M12 3v17m-7-7 7 7 7-7','M12 21V4m-7 7 7-7 7 7','M1 12h5l4-9 4 18 4-9h5','M3 10v4m5-9v14m5-16v18m5-14v10m4-7v4'][i]+'"/></svg>'+n+'</div><b>—</b> <small>'+(i<2?'Mbps':'ms')+'</small></article>').join('')
+let running=false,speed=0,animate=!matchMedia('(prefers-reduced-motion: reduce)').matches,records=[],save=true
+try{records=JSON.parse(localStorage.pulse||'[]');save=localStorage.save!=='false';if(localStorage.motion)animate=localStorage.motion==='true'}catch{}
+const c=$('canvas'),g=c.getContext('2d'),tau=Math.PI*2
+let w,h,r,last=0
+function resize(){let d=Math.min(devicePixelRatio,2);w=c.clientWidth;h=c.clientHeight;c.width=w*d;c.height=h*d;g.setTransform(d,0,0,d,w*d/2,h*d/2);r=Math.min(w*.39,h*.388);draw(0)}
+function circle(rad,col,line=0){g.beginPath();g.arc(0,0,rad,0,tau);if(line){g.strokeStyle=col;g.lineWidth=line;g.stroke()}else{g.fillStyle=col;g.fill()}}
+function draw(t){
+g.clearRect(-w/2,-h/2,w,h)
+let glow=g.createRadialGradient(0,0,r*.7,0,0,r*2.45);glow.addColorStop(0,'#00ffbf42');glow.addColorStop(1,'#00cbb000');circle(r*2.45,glow)
+for(let j=1;j<250;j++){g.fillStyle='rgba(107,255,232,'+(.24+.19*Math.sin(j+t))+')';g.fillRect(Math.sin(j*234)*w/2,Math.cos(j*643)*h*.44,1.4,1.4)}
+for(let k=0;k<55;k++){
+let z=k/54;g.beginPath()
+for(let x=-w/2;x<=w/2+5;x+=5){
+let a=x/(w*.46)+.35*z, y=r*(.13+(z-.5)*.85+(.23+.12*z)*Math.sin(a*5+t+z*3)+.17*Math.cos(a*8-t*.65))
+g.lineTo(x,y)}
+g.strokeStyle='rgba(31,'+(247-k)+','+(192+k)+','+(.06+.4*Math.pow(Math.cos(z*4.2),6))+')';g.lineWidth=.85;g.stroke()}
+g.save();g.scale(r/160,r/160)
+circle(179,'#5fffe726',1)
+for(let i=0;i<144;i++){g.rotate(tau/144);g.fillStyle=i/144<Math.log10(1+speed)/3?'#fff':i%6?'#72edd780':'#85ffe2';g.fillRect(-.7,166,1.4,i%6?6:10)}
+let orb=g.createRadialGradient(-22,-42,4,0,0,160)
+;['#102733','#071521','#06121b','#073036','#087568','#5cffdb'].forEach((v,i)=>orb.addColorStop([0,.47,.77,.9,.978,1][i],v))
+g.shadowColor='#26ffca';g.shadowBlur=25;circle(159,orb);g.shadowBlur=0
+g.save();g.beginPath();g.arc(0,0,158,0,tau);g.clip()
+for(let j=0;j<30;j++){
+g.beginPath()
+for(let i=0;i<=120;i++){
+let a=tau*i/120,b=j*tau/30+t*.32,rad=150+6*Math.sin(3*a+b+t),x=rad*Math.cos(a),y=rad*Math.sin(a)*Math.cos(b),z=rad*Math.sin(a)*Math.sin(b)
+let u=x*.92-y*.392,v=x*.392+y*.92
+if(z<0||Math.hypot(u,v)<126)g.moveTo(u,v);else g.lineTo(u,v)}
+g.strokeStyle='#69ffdf37';g.lineWidth=.7;g.stroke()}
+g.restore()
+circle(153,'#baffef80',1);circle(160,'#91ffe8',1.4)
+g.rotate(t*.55);for(let i=0;i<2;i++){g.rotate(Math.PI);g.shadowBlur=15;g.beginPath();g.arc(0,0,160,.1,.83);g.strokeStyle='#ccfff8';g.lineWidth=3;g.stroke();g.fillStyle='white';g.beginPath();g.arc(159,16,3,0,tau);g.fill()}
+g.restore()}
+function frame(ms){if(animate&&ms-last>32){draw(ms*.00042);last=ms}requestAnimationFrame(frame)}
+resize();onresize=resize;requestAnimationFrame(frame)
+const dialog=$('dialog'),show=html=>{$('#body').innerHTML=html;dialog.showModal()}
+$('.close').onclick=()=>dialog.close()
+$('#info').onclick=()=>show('<h2>How it works</h2><p>Pulse transfers test data between your browser and this site. After a warm-up, four parallel transfers measure total verified bytes over a single time interval. Results estimate speed to this server and may differ from your plan or another test server. Ping is the median round trip of six requests. Jitter measures the average change between consecutive round trips.</p><p>A test uses up to 96 MiB of payload. Pause other downloads and turn off mobile data to check Wi-Fi. Server load and distance can affect results.</p>')
+$('#settings').onclick=()=>{
+show('<h2>Settings</h2><label><input id=motion type=checkbox> Animate gauge and waves</label><label><input id=remember type=checkbox> Save results on this device</label>')
+$('#motion').checked=animate;$('#remember').checked=save
+$('#motion').onchange=e=>{animate=e.target.checked;try{localStorage.motion=animate}catch{}}
+$('#remember').onchange=e=>{save=e.target.checked;try{localStorage.save=save}catch{}}}
+$('#historyBtn').onclick=()=>{
+show('<h2>Test history</h2>'+(records.length?records.map(({time,values})=>'<hr><small>'+new Date(time).toLocaleString()+'</small><p>'+names.map((n,i)=>n+' '+Number(values[i])+(i<2?' Mbps':' ms')).join(' · ')+'</p>').join('')+'<button id=clearAll>Clear history</button>':'<p>No saved tests yet.</p>'))
+if($('#clearAll'))$('#clearAll').onclick=()=>{records=[];try{localStorage.removeItem('pulse')}catch{}dialog.close();$('#historyBtn').click()}}
+let controller,stopped
+const display=v=>{speed=v;$('#reading').textContent=v.toFixed(v>=1000?0:2);$('#reading').style.fontSize=v>=100?'min(8vh,13vw)':'';if(!animate)draw(0)}
+async function probe(n,up=false){
+let body
+if(up){body=new Uint8Array(n);for(let i=0;i<n;i+=65536)crypto.getRandomValues(body.subarray(i,i+65536))}
+let start=performance.now(),timer=setTimeout(()=>controller.abort(),18000)
+try{
+let res=await fetch('/probe?n='+n+'&t='+Math.random(),{cache:'no-store',method:up?'POST':'GET',body,signal:controller.signal})
+if(controller.signal.aborted||!res.ok|| (up?Number(await res.text()):(await res.arrayBuffer()).byteLength)!==n)throw Error()
+controller.signal.throwIfAborted();return performance.now()-start
+}finally{clearTimeout(timer)}}
+async function measure(up,report){
+const warm=131072, lanes=4
+let remaining=(up?32:64)*1048576-warm*lanes
+await Promise.all(Array.from({length:lanes},()=>probe(warm,up)))
+let bytes=0,elapsed=0
+const start=performance.now()
+async function lane(){
+let n=warm
+while(remaining>0 && performance.now()-start<5500){
+controller.signal.throwIfAborted()
+n=Math.min(n,remaining)
+remaining-=n
+const duration=await probe(n,up)
+bytes+=n
+elapsed=performance.now()-start
+if(elapsed>0)report(bytes*8/(elapsed*1000))
+n=Math.max(32768,Math.min(up?2097152:4194304,Math.round(n*Math.min(4,750/Math.max(1,duration)))))
+}
+}
+await Promise.all(Array.from({length:lanes},lane))
+if(!elapsed||!bytes)throw Error('No samples')
+return bytes*8/(elapsed*1000)
+}
+const cells=document.querySelectorAll('b'),statusText=$('#state')
+$('#start').onclick=async()=>{
+if(running){stopped=true;controller.abort();return}
+controller=new AbortController();running=true;stopped=false
+$('#start span').textContent='Stop test';cells.forEach(el=>el.textContent='—');display(0)
+try{
+statusText.textContent='Measuring ping and jitter'
+await probe(0)
+let times=[]
+for(let i=0;i<6;i++)times.push(await probe(0))
+cells[3].textContent=(times.slice(1).reduce((s,v,i)=>s+Math.abs(v-times[i]),0)/5).toFixed(1)
+times.sort((a,b)=>a-b);cells[2].textContent=((times[2]+times[3])/2).toFixed(1)
+for(let up=0;up<2;up++){
+statusText.textContent='Testing '+names[up].toLowerCase()
+display(0)
+const rate=await measure(!!up,v=>{display(v);cells[up].textContent=v.toFixed(2)})
+cells[up].textContent=rate.toFixed(2)
+}
+display(Number(cells[0].textContent));statusText.textContent='Test complete · Download speed'
+if(save){records.unshift({time:Date.now(),values:Array.from(cells,x=>x.textContent)});records.length=Math.min(records.length,25);try{localStorage.pulse=JSON.stringify(records)}catch{}}
+}catch{controller.abort();cells.forEach(el=>el.textContent='—');statusText.textContent=stopped?'Test stopped':'Connection failed · Try again';display(0)}
+finally{running=false;$('#start span').textContent='Test again'}}
+</script></html>
