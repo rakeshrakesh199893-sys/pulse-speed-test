@@ -13,9 +13,10 @@ section{display:flex;max-width:890px;width:90%;margin:clamp(26px,5vh,62px) auto 
 <main><h1>Internet speed test</h1><div id=state role=status>Ready to test</div>
 <div id=scene><canvas></canvas><div><svg id=wifi viewBox="0 0 24 24"><path d="M2 8q10-9 20 0M5 12q7-6.5 14 0M8.5 16q3.5-3 7 0M12 20h.01" stroke-width="2.4"/></svg><div id=reading>0.00</div><div id=unit>Mbps</div></div></div>
 <button id=start><svg viewBox="0 0 24 24"><path d="M3 19a10 10 0 1 1 18 0H3Zm9-5 5-6"/><circle cx="12" cy="14" r="1"/></svg><span>Start test</span></button>
-<section></section></main><footer><span>Browser-based test</span><button id=info>How it works <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg></button></footer>
+<section></section></main><footer><span><span id="provider">Browser-based test</span></span><button id=info>How it works <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg></button></footer>
 <dialog><button class=close aria-label=Close>×</button><div id=body></div></dialog>
 <script>
+const onPages=location.hostname.endsWith(".github.io")
 const $=q=>document.querySelector(q), names=['Download','Upload','Ping','Jitter'],colors=['#50ffcf','#a28aff','#54c7ff','#ffb363']
 $('section').innerHTML=names.map((n,i)=>'<article style="--c:'+colors[i]+'"><div><svg viewBox="0 0 24 24"><path d="'+['M12 3v17m-7-7 7 7 7-7','M12 21V4m-7 7 7-7 7 7','M1 12h5l4-9 4 18 4-9h5','M3 10v4m5-9v14m5-16v18m5-14v10m4-7v4'][i]+'"/></svg>'+n+'</div><b>—</b> <small>'+(i<2?'Mbps':'ms')+'</small></article>').join('')
 let running=false,speed=0,animate=!matchMedia('(prefers-reduced-motion: reduce)').matches,records=[],save=true
@@ -56,7 +57,8 @@ function frame(ms){if(animate&&ms-last>32){draw(ms*.00042);last=ms}requestAnimat
 resize();onresize=resize;requestAnimationFrame(frame)
 const dialog=$('dialog'),show=html=>{$('#body').innerHTML=html;dialog.showModal()}
 $('.close').onclick=()=>dialog.close()
-$('#info').onclick=()=>show('<h2>How it works</h2><p>Pulse transfers test data between your browser and this site. After a warm-up, four parallel transfers measure total verified bytes over a single time interval. Results estimate speed to this server and may differ from your plan or another test server. Ping is the median round trip of six requests. Jitter measures the average change between consecutive round trips.</p><p>A test uses up to 96 MiB of payload. Pause other downloads and turn off mobile data to check Wi-Fi. Server load and distance can affect results.</p>')
+if(onPages)$('#provider').textContent='Test via Cloudflare'
+$('#info').onclick=()=>show('<h2>How it works</h2><p>Pulse transfers test data between your browser and '+(onPages?'Cloudflare’s speed test servers':'this site')+'. After a warm-up, four parallel transfers measure total bytes over a single time interval. Results estimate speed to this server and may differ from your plan or another test server. Ping is the median round trip of six requests. Jitter measures the average change between consecutive round trips.</p><p>A test uses up to 96 MiB of payload. Pause other downloads and turn off mobile data to check Wi-Fi. Server load and distance can affect results.</p>')
 $('#settings').onclick=()=>{
 show('<h2>Settings</h2><label><input id=motion type=checkbox> Animate gauge and waves</label><label><input id=remember type=checkbox> Save results on this device</label>')
 $('#motion').checked=animate;$('#remember').checked=save
@@ -72,8 +74,13 @@ let body
 if(up){body=new Uint8Array(n);for(let i=0;i<n;i+=65536)crypto.getRandomValues(body.subarray(i,i+65536))}
 let start=performance.now(),timer=setTimeout(()=>controller.abort(),18000)
 try{
-let res=await fetch('/probe?n='+n+'&t='+Math.random(),{cache:'no-store',method:up?'POST':'GET',body,signal:controller.signal})
-if(controller.signal.aborted||!res.ok|| (up?Number(await res.text()):(await res.arrayBuffer()).byteLength)!==n)throw Error()
+const endpoint=onPages?'https://speed.cloudflare.com/'+(up?'__up?':'__down?bytes='+n+'&'):'/probe?n='+n+'&'
+let res=await fetch(endpoint+'t='+Math.random(),{referrerPolicy:'no-referrer',cache:'no-store',method:up?'POST':'GET',body,signal:controller.signal})
+if(controller.signal.aborted||!res.ok||res.redirected)throw Error()
+if(up){
+ const reply=await res.text()
+ if(!onPages&&Number(reply)!==n)throw Error()
+}else if((await res.arrayBuffer()).byteLength!==n)throw Error()
 controller.signal.throwIfAborted();return performance.now()-start
 }finally{clearTimeout(timer)}}
 async function measure(up,report){
